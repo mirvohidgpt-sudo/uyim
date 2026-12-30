@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Uyim — Toshkent uy-joy</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF3F4; --surface:#FFFFFF; --surface2:#E3EBED; --ink:#12262C; --muted:#5C7279; --line:#D3DEE1;
+  --accent:#0B7A85; --accent-ink:#FFFFFF; --accent-soft:#D5EEF0; --saffron:#C98A06;
+  --good:#1E8A5A; --good-soft:#DDF2E7; --mid:#B07A00; --mid-soft:#FBEFCB; --bad:#C0412F; --bad-soft:#F9E0DB;
+  --shadow:0 1px 2px rgba(18,38,44,.06),0 8px 24px rgba(18,38,44,.08);
+  --tile-filter:none;
+}
+[data-theme="dark"]{
+  --bg:#0D171C; --surface:#152229; --surface2:#1D2E36; --ink:#E6F0F1; --muted:#8FA6AC; --line:#273A42;
+  --accent:#3CC2CC; --accent-ink:#06262A; --accent-soft:#143A40; --saffron:#F0B93A;
+  --good:#4CCB8F; --good-soft:#143427; --mid:#F0B93A; --mid-soft:#3A2F10; --bad:#F0806E; --bad-soft:#40201B;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35);
+  --tile-filter:invert(1) hue-rotate(190deg) brightness(.9) contrast(.9) saturate(.6);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.4}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{max-width:720px;margin:0 auto;padding-bottom:84px}
+
+/* header */
+.top{position:sticky;top:0;z-index:900;background:var(--bg);padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+.top-row{display:flex;align-items:center;gap:8px}
+.brand{font-weight:800;font-size:21px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;margin-right:auto}
+.brand svg{width:26px;height:26px}
+.brand small{display:block;font-weight:500;font-size:11.5px;color:var(--muted);letter-spacing:0;margin-top:-3px}
+.lang{display:flex;background:var(--surface2);border-radius:10px;padding:2px}
+.lang button{padding:5px 7px;border-radius:8px;font-size:12px;font-weight:600;color:var(--muted);min-width:30px}
+.lang button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.icon-btn{width:36px;height:36px;border-radius:10px;background:var(--surface2);display:grid;place-items:center}
+.icon-btn svg{width:18px;height:18px}
+
+.seg{display:flex;gap:6px;margin-top:10px}
+.seg button{flex:1;padding:9px 6px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-weight:600;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+.demo{margin:10px 14px 0;padding:9px 12px;border-radius:12px;background:var(--mid-soft);color:var(--ink);font-size:13px;border:1px dashed var(--mid)}
+
+/* map */
+.map-wrap{position:relative;z-index:0;isolation:isolate;margin:10px 14px 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:var(--surface2)}
+#map{height:44vh;min-height:300px;max-height:460px;background:var(--surface2)}
+.leaflet-tile-pane{filter:var(--tile-filter)}
+.leaflet-container{font-family:inherit;background:var(--surface2)}
+.dlabel{background:none;border:0;box-shadow:none;color:var(--ink);font-weight:700;font-size:11.5px;text-align:center;text-shadow:0 0 3px var(--surface),0 0 3px var(--surface),0 0 3px var(--surface);white-space:nowrap}
+.dlabel span{display:block;font-weight:500;font-size:10.5px;color:var(--muted)}
+.dlabel:before{display:none}
+.map-legend{position:absolute;left:10px;bottom:10px;z-index:500;background:var(--surface);border-radius:10px;padding:6px 9px;font-size:11.5px;display:flex;gap:10px;box-shadow:var(--shadow)}
+.map-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.map-reset{position:absolute;right:10px;top:10px;z-index:500;background:var(--surface);border-radius:10px;padding:7px 11px;font-size:12.5px;font-weight:600;box-shadow:var(--shadow)}
+.svgmap{width:100%;height:100%;display:block}
+.svgmap path{stroke:var(--surface);stroke-width:2;cursor:pointer}
+.svgmap text{font-size:11px;font-weight:700;fill:var(--ink);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+
+/* district strip */
+.strip{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 2px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:500;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip b{font-weight:600;color:var(--muted);margin-left:4px}
+.chip[aria-pressed="true"] b{color:inherit;opacity:.7}
+
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px 4px}
+.bar h2{font-size:16px;margin:0;font-weight:700;margin-right:auto}
+.bar select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 8px;font-size:13px;max-width:46%}
+.quick{display:flex;gap:6px;overflow-x:auto;padding:4px 14px 6px;scrollbar-width:none}
+.quick::-webkit-scrollbar{display:none}
+.quick .chip[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);border-color:var(--accent)}
+
+/* cards */
+.list{padding:4px 14px;display:grid;gap:10px}
+.card{display:grid;grid-template-columns:92px 1fr;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px;text-align:left;width:100%}
+.thumb{border-radius:12px;height:92px;position:relative;overflow:hidden;background:var(--accent-soft);display:grid;place-items:center}
+.thumb img,.d-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thumb svg{width:54px;height:54px;color:var(--accent);opacity:.85}
+.card .price{font-size:18px;font-weight:800;letter-spacing:-.01em}
+.card .ppm{font-size:12px;color:var(--muted);margin-left:6px;font-weight:500}
+.card .title{font-size:13.5px;font-weight:600;margin-top:1px}
+.card .where{font-size:12.5px;color:var(--muted);margin-top:1px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag{font-size:11.5px;padding:2px 7px;border-radius:6px;background:var(--surface2);font-weight:500}
+.v{font-weight:700}
+.v.great,.v.good{background:var(--good-soft);color:var(--good)}
+.v.fair{background:var(--mid-soft);color:var(--mid)}
+.v.high,.v.vhigh{background:var(--bad-soft);color:var(--bad)}
+.search{padding:8px 14px 2px}
+.card.seen .price,.card.seen .title{color:var(--muted)}
+.tag.new{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.subbtn{margin:2px 14px 6px;padding:10px;border-radius:12px;border:1px dashed var(--accent);color:var(--accent);font-weight:700;font-size:13.5px;width:calc(100% - 28px)}
+.warn{margin-top:12px;padding:11px 13px;border-radius:14px;background:var(--bad-soft);color:var(--bad);font-weight:600;font-size:13.5px}
+.calc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end}
+.calc label{font-size:11.5px;color:var(--muted);display:block;margin-bottom:4px}
+.calc-out{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px}
+.calc-out b{font-size:20px;font-weight:800}
+.chk{margin:0;padding-left:18px;font-size:13.5px}
+.chk li{margin:5px 0}
+.linkbtn{color:var(--muted);font-size:13px;text-decoration:underline;margin-top:14px}
+.empty{margin:20px 14px;padding:22px;border-radius:16px;background:var(--surface);border:1px dashed var(--line);text-align:center;color:var(--muted)}
+.empty button{margin-top:10px;color:var(--accent);font-weight:700}
+.more{margin:10px 14px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);width:calc(100% - 28px);font-weight:600}
+
+/* bottom nav */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:950;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+.nav-in{display:flex;gap:8px;width:100%;max-width:720px}
+.nav button{flex:1;padding:11px 6px;border-radius:12px;font-weight:700;font-size:14px;background:var(--surface2)}
+.nav button.primary{background:var(--accent);color:var(--accent-ink);flex:1.3}
+.nav button[aria-pressed="true"]{outline:2px solid var(--accent)}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--saffron);color:#1b1300;font-size:11px;margin-left:4px}
+
+/* sheets */
+.scrim{position:fixed;inset:0;background:rgba(5,15,18,.5);z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:1001;background:var(--bg);border-radius:22px 22px 0 0;max-height:92vh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s ease;max-width:720px;margin:0 auto}
+.sheet.on{transform:none}
+@media (prefers-reduced-motion:reduce){.sheet,.scrim{transition:none}}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.sheet-head h3{margin:0;font-size:17px;margin-right:auto}
+.sheet-body{overflow:auto;padding:14px 16px 20px;-webkit-overflow-scrolling:touch}
+.sheet-foot{padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:8px;background:var(--surface)}
+.btn{flex:1;padding:12px;border-radius:12px;font-weight:700;text-align:center;text-decoration:none;display:block}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:var(--surface2);color:var(--ink)}
+.fgroup{margin-bottom:16px}
+.fgroup>label,.flabel{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.inp{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 11px}
+textarea.inp{min-height:76px;resize:vertical}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.check{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+
+/* detail */
+.d-hero{position:relative;border-radius:16px;height:190px;background:var(--accent-soft);display:grid;place-items:center;overflow:hidden;margin-bottom:12px}
+.d-hero img{width:100%;height:100%;object-fit:cover}
+.d-hero svg{width:84px;height:84px;color:var(--accent)}
+.d-price{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.d-sub{color:var(--muted);font-size:13.5px;margin-top:2px}
+.d-title{font-size:16px;font-weight:700;margin-top:8px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.panel h4{margin:0 0 10px;font-size:14.5px}
+.gauge{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--good) 0 32%,var(--mid) 32% 58%,var(--bad) 58% 100%);margin:26px 0 8px}
+.gauge .pin{position:absolute;top:-22px;transform:translateX(-50%);font-size:12px;font-weight:800;background:var(--ink);color:var(--bg);padding:2px 7px;border-radius:7px;white-space:nowrap}
+.gauge .pin:after{content:"";position:absolute;left:50%;top:100%;width:2px;height:16px;background:var(--ink);transform:translateX(-50%)}
+.gauge-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.verdict{font-weight:800;font-size:16px}
+.verdict.great,.verdict.good{color:var(--good)}.verdict.fair{color:var(--mid)}.verdict.high,.verdict.vhigh{color:var(--bad)}
+.scores{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.score{background:var(--surface2);border-radius:12px;padding:9px 10px}
+.score b{font-size:19px;font-weight:800}
+.score span{display:block;font-size:12px;color:var(--muted)}
+.score i{display:block;height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}
+.score i em{display:block;height:100%;background:var(--accent)}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.qa{display:grid;gap:0}
+.qa div{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.qa div:first-child{border-top:0;padding-top:0}
+.qa dt{flex:1;color:var(--muted)}
+.qa dd{margin:0;font-weight:700;text-align:right;max-width:58%}
+.yes{color:var(--good)}.no{color:var(--bad)}.unk{color:var(--muted);font-weight:500}
+.seller{display:flex;align-items:center;gap:12px}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:17px;flex:none}
+.seller b{display:block}
+.seller small{color:var(--muted)}
+.phone{font-size:17px;font-weight:800;color:var(--accent);text-decoration:none;display:block;margin-top:10px}
+.desc{white-space:pre-wrap;font-size:14px}
+.toast{position:fixed;left:50%;bottom:96px;line-height:1.35;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13.5px;z-index:2000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88vw;text-align:center}
+.toast.on{opacity:1}
+</style>
+<!--SEED-->
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M4 15 16 4l12 11v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V15Z" fill="var(--accent)"/><path d="M16 11c3 0 5 2.6 5 6v11H11V17c0-3.4 2-6 5-6Z" fill="var(--bg)"/><circle cx="16" cy="8.2" r="1.3" fill="var(--saffron)"/></svg>
+        <div>Uyim<small data-t="tagline"></small></div>
+      </div>
+      <div class="lang" id="lang" role="group" aria-label="Til"></div>
+      <button class="icon-btn" id="themeBtn" aria-label="Kun / tun"></button>
+    </div>
+    <div class="seg" id="typeSeg" role="group"></div>
+  </header>
+
+  <div class="demo" id="demoNote" hidden></div>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+    <button class="map-reset" id="mapReset" hidden></button>
+    <div class="map-legend" id="legend"></div>
+  </div>
+
+  <div class="strip" id="districtStrip"></div>
+  <div class="bar"><h2 id="countTitle"></h2><select id="sortSel" aria-label="Saralash"></select></div>
+  <div class="search"><input class="inp" id="q" type="search" enterkeyhint="search" autocomplete="off"></div>
+  <div class="quick" id="quick"></div>
+  <button class="subbtn" id="subBtn"></button>
+  <div class="list" id="list"></div>
+  <button class="more" id="moreBtn" hidden></button>
+</div>
+
+<nav class="nav"><div class="nav-in">
+  <button id="favNav"></button>
+  <button id="addNav"></button>
+  <button class="primary" id="filterNav"></button>
+</div></nav>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="filterSheet" aria-modal="true" role="dialog">
+  <div class="sheet-head"><h3 data-t="filters"></h3><button class="icon-btn" data-close aria-label="Yopish">✕</button></div>
+  <div class="sheet-body" id="filterBody"></div>
+  <div class="sheet-foot"><button class="btn ghost" id="fReset"></button><button class="btn primary" id="fApply"></button></div>
+</section>
+<section class="sheet" id="detailSheet" aria-modal="true" role="dialog">
+  <div class="sheet-head"><h3 id="dHead"></h3><button class="icon-btn" id="dFav" aria-label="Saqlash"></button><button class="icon-btn" data-close aria-label="Yopish">✕</button></div>
+  <div class="sheet-body" id="detailBody"></div>
+  <div class="sheet-foot" id="detailFoot"></div>
+</section>
+<section class="sheet" id="addSheet" aria-modal="true" role="dialog">
+  <div class="sheet-head"><h3 data-t="addTitle"></h3><button class="icon-btn" data-close aria-label="Yopish">✕</button></div>
+  <div class="sheet-body" id="addBody"></div>
+  <div class="sheet-foot"><button class="btn primary" id="addSend"></button></div>
+</section>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ================= SOZLAMALAR ================= */
+const CFG = {
+  api: "api/listings",        // server bo'lsa shu yerdan o'qiydi, bo'lmasa namuna ma'lumot
+  submit: "api/submit",
+  usdRate: 12100,             // 1 $ = so'm (server /api/listings javobida "rate" bo'lsa, o'sha olinadi)
+  pageSize: 20,
+  bot: ""                     // bot nomi (@siz); server /api/listings javobida "bot" bo'lsa, o'sha olinadi — ulashish havolasi uchun
+};
+const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData !== undefined ? window.Telegram.WebApp : null;
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("uyim_"+k); return v==null? d : JSON.parse(v);}catch(e){return d;} },
+  set(k, v){ try{ localStorage.setItem("uyim_"+k, JSON.stringify(v)); }catch(e){} }
+};
+
+/* ================= TUMANLAR =================
+   bench — tuman bo'yicha taxminiy median narx, $/m² (2026 o'rtasi, ochiq tahlillar asosida; o'zingiz yangilang)
+   central — markazga yaqinlik bahosi (0–3) */
+const DISTRICTS = [
+  {id:"yun", uz:"Yunusobod",      ru:"Юнусабад",       en:"Yunusabad",     c:[41.365,69.288], bench:1480, central:2,   mah:["Minor","Bodomzor","Yunusobod 4-kvartal","Yunusobod 13-kvartal","Xasanboy"]},
+  {id:"mul", uz:"Mirzo Ulug'bek", ru:"Мирзо-Улугбек",  en:"Mirzo Ulugbek", c:[41.338,69.337], bench:1600, central:2.2, mah:["Buyuk Ipak Yo'li","Qorasuv","Feruza","Darxon","TTZ"]},
+  {id:"yash",uz:"Yashnobod",      ru:"Яшнабад",        en:"Yashnabad",     c:[41.293,69.345], bench:1300, central:1.5, mah:["Aviasozlar","Tuzel","Parkent bozori","Fayziobod"]},
+  {id:"mir", uz:"Mirobod",        ru:"Мирабад",        en:"Mirabad",       c:[41.288,69.290], bench:2090, central:3,   mah:["Oybek","Mirobod bozori","Sarako'l","Nukus ko'chasi"]},
+  {id:"yak", uz:"Yakkasaroy",     ru:"Яккасарай",      en:"Yakkasaray",    c:[41.283,69.252], bench:2020, central:3,   mah:["Rakat","Bobur ko'chasi","Qushbegi","Shota Rustaveli"]},
+  {id:"chi", uz:"Chilonzor",      ru:"Чиланзар",       en:"Chilanzar",     c:[41.272,69.205], bench:1510, central:2,   mah:["Chilonzor 3-kvartal","Chilonzor 19-kvartal","Novza","Qatortol","Lutfiy"]},
+  {id:"uch", uz:"Uchtepa",        ru:"Учтепа",         en:"Uchtepa",       c:[41.298,69.172], bench:1250, central:1.2, mah:["Uchtepa 12-kvartal","Uchtepa 22-kvartal","Farhod bozori","Vatan"]},
+  {id:"shay",uz:"Shayxontohur",   ru:"Шайхантахур",    en:"Shaykhantakhur",c:[41.325,69.232], bench:2180, central:3,   mah:["Chorsu","Labzak","Xadra","Beshyog'och","Qoratosh"]},
+  {id:"olm", uz:"Olmazor",        ru:"Алмазар",        en:"Almazar",       c:[41.352,69.215], bench:1320, central:1.6, mah:["Qorasaroy","Sebzor","Beruniy","Chig'atoy","Talabalar shaharchasi"]},
+  {id:"ser", uz:"Sergeli",        ru:"Сергели",        en:"Sergeli",       c:[41.225,69.215], bench:1050, central:.6,  mah:["Sergeli 5","Sergeli 7","Sputnik","Qipchoq"]},
+  {id:"yan", uz:"Yangihayot",     ru:"Янгихаёт",       en:"Yangihayot",    c:[41.195,69.252], bench:950,  central:.4,  mah:["Yangihayot 9-hudud","Do'stlik","Choshtepa"]},
+  {id:"bek", uz:"Bektemir",       ru:"Бектемир",       en:"Bektemir",      c:[41.238,69.337], bench:1050, central:.5,  mah:["Bektemir markazi","Suvsoz","Binokor"]},
+  /* Yangi Toshkent — shahar sharqidagi yangi qurilayotgan hudud. Maydoni rasmiy 19,72 ming ga (≈197 km²) ga moslangan; kontur shakli va bench taxminiy (ochiq narx tahlili topilmadi) — o'zingiz aniqlang. */
+  {id:"yt",  uz:"Yangi Toshkent", ru:"Новый Ташкент",  en:"New Tashkent",  c:[41.300,69.485], bench:1100, central:.3,  mah:["1-bosqich","2-bosqich"], newTown:true,
+   fixed:[[41.396,69.495],[41.383,69.552],[41.342,69.589],[41.21,69.499],[41.21,69.435],[41.247,69.383]]}
+];
+const DMAP = Object.fromEntries(DISTRICTS.map(d=>[d.id,d]));
+/* Shahar chegarasi (taxminiy kontur). Tuman bo'laklari markazlar bo'yicha hisoblanadi — rasmiy kadastr chegarasi emas. */
+const CITY = [[41.42,69.26],[41.425,69.31],[41.40,69.36],[41.37,69.40],[41.33,69.41],[41.29,69.40],[41.25,69.39],[41.215,69.37],[41.19,69.31],[41.165,69.26],[41.175,69.20],[41.21,69.16],[41.25,69.13],[41.29,69.12],[41.33,69.14],[41.37,69.17],[41.40,69.21]];
+const KX = Math.cos(41.3*Math.PI/180);
+function buildCells(){
+  for(const d of DISTRICTS){
+    if(d.fixed){ d.poly=d.fixed; continue; }          // o'z konturi bor hudud (Yangi Toshkent)
+    let poly = CITY.map(p=>[p[1]*KX,p[0]]);           // x,y
+    const a=[d.c[1]*KX,d.c[0]];
+    for(const o of DISTRICTS){ if(o===d||o.fixed) continue;
+      const b=[o.c[1]*KX,o.c[0]], mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2, nx=b[0]-a[0], ny=b[1]-a[1];
+      const side=p=>(p[0]-mx)*nx+(p[1]-my)*ny;        // <=0 : a tomonda
+      const out=[];
+      for(let i=0;i<poly.length;i++){ const p=poly[i], q=poly[(i+1)%poly.length], sp=side(p), sq=side(q);
+        if(sp<=0) out.push(p);
+        if((sp<0&&sq>0)||(sp>0&&sq<0)){ const t=sp/(sp-sq); out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]); }
+      }
+      poly=out; if(!poly.length) break;
+    }
+    d.poly = poly.map(p=>[p[1],p[0]/KX]);            // lat,lng
+  }
+}
+buildCells();
+function nearestDistrict(lat,lng){ let best=null,bd=1e9; for(const d of DISTRICTS){ const dx=(lng-d.c[1])*KX, dy=lat-d.c[0], q=dx*dx+dy*dy; if(q<bd){bd=q;best=d;} } return best.id; }
+
+const METRO = [["Chorsu",41.3265,69.2356],["Amir Temur xiyoboni",41.3111,69.2797],["Oybek",41.2952,69.2731],["Minor",41.3345,69.2829],["Yunusobod",41.3640,69.2880],["Buyuk Ipak Yo'li",41.3270,69.3290],["Novza",41.2925,69.2235],["Chilonzor",41.2755,69.2040],["Olmazor",41.2565,69.1960],["Beruniy",41.3445,69.2060],["Tinchlik",41.3385,69.2150],["Do'stlik",41.2940,69.3230],["Sergeli",41.2270,69.2200],["Qo'yliq",41.2440,69.3350],["Kosmonavtlar",41.3050,69.2650],["Paxtakor",41.3090,69.2530],["Bodomzor",41.3380,69.2850],["Shahriston",41.3490,69.2880],["Turkiston",41.3745,69.2900]];
+function km(a,b,c,d){ const dx=(d-b)*KX*111.32, dy=(c-a)*110.57; return Math.sqrt(dx*dx+dy*dy); }
+function nearestMetro(lat,lng){ let n=null,bd=1e9; for(const m of METRO){ const k=km(lat,lng,m[1],m[2]); if(k<bd){bd=k;n=m[0];} } return {name:n,km:bd}; }
+
+/* ================= TILLAR (4 yozuv, 3 til) ================= */
+const I18N = {
+uz:{tagline:"Toshkent uy-joy",apt:"Kvartira",house:"Hovli-uy",land:"Uchastka",filters:"Filtrlar",fav:"Saqlangan",add:"E'lon berish",
+ all:"Hammasi",found:"{n} ta e'lon",foundIn:"{d}: {n} ta e'lon",resetMap:"Butun shahar",
+ sort_value:"Avval eng foydalisi",sort_cheap:"Avval arzoni",sort_ppm:"m² narxi past",sort_new:"Avval yangisi",sort_loc:"Lokatsiyasi yaxshi",
+ q_below:"Bozordan arzon",q_mort:"Ipoteka",q_inst:"Bo'lib to'lash",q_barter:"Barter",q_owner:"Egasidan",q_metro:"Metro yaqin",q_new:"Yangi bino",q_gas:"Gaz bor",
+ legend_good:"arzon",legend_fair:"bozor narxi",legend_bad:"qimmat",
+ v_great:"Juda yaxshi narx",v_good:"Yaxshi narx",v_fair:"Bozor narxi",v_high:"Qimmatroq",v_vhigh:"Juda qimmat",
+ rooms:"{n} xonali",roomsN:"xona",floor:"{a}/{b}-qavat",sot:"sotix",perM:"$/m²",perSot:"$/sotix",
+ empty:"Bu shartlarga mos e'lon topilmadi. Filtrlarni yumshatib ko'ring.",clear:"Filtrlarni tozalash",more:"Yana ko'rsatish",
+ f_district:"Tuman",f_price:"Narx, $",f_from:"dan",f_to:"gacha",f_rooms:"Xonalar soni",f_area:"Maydon, m²",f_sot:"Yer maydoni, sotix",f_floor:"Qavat",f_notfirst:"1-qavat emas",f_notlast:"Oxirgi qavat emas",
+ f_market:"Bino turi",m_new:"Yangi bino",m_sec:"Ikkilamchi",f_reno:"Ta'mir",r_none:"Ta'mirsiz",r_box:"Qora suvoq (korobka)",r_cos:"O'rtacha ta'mir",r_euro:"Yevrota'mir",r_des:"Dizaynerlik",
+ f_year:"Qurilgan yili (dan)",f_material:"Devor materiali",mt_brick:"G'isht",mt_panel:"Panel",mt_mono:"Monolit",
+ f_terms:"To'lov shartlari",f_lived:"Yashalganmi",lv_no:"Hech kim yashamagan",lv_yes:"Yashalgan",f_seller:"Sotuvchi",s_owner:"Egasi",s_realtor:"Rieltor",s_dev:"Quruvchi",
+ f_verdict:"Narx bahosi",f_docs:"Hujjatlari tayyor",f_comm:"Kommunikatsiyalar",c_gas:"Gaz",c_water:"Suv",c_el:"Elektr",c_sew:"Kanalizatsiya",f_metro:"Metrogacha 1 km dan yaqin",
+ apply:"{n} ta e'lonni ko'rsatish",reset:"Tozalash",
+ d_price:"Narx bahosi",d_vs:"Tuman medianasidan {p}% {w}",cheaper:"arzon",dearer:"qimmat",d_same:"Tuman medianasiga teng",d_median:"Mediana: {m} {u}",d_basis_live:"{n} ta o'xshash e'lon asosida hisoblandi.",d_basis_bench:"O'xshash e'lon kam — tuman bo'yicha o'rtacha ko'rsatkich asosida.",
+ sc_price:"Narx",sc_quality:"Sifat",sc_loc:"Lokatsiya",d_note:"Baho e'lon narxlari asosida, taxminiy. Kelishuv narxi odatda pastroq bo'ladi.",
+ d_answers:"Savollarga javoblar",qa_mort:"Ipotekaga beradimi?",qa_inst:"Bo'lib to'lash bormi?",qa_barter:"Barter (ayirboshlash) bormi?",qa_reno:"Ta'mir turi",qa_year:"Qachon qurilgan?",qa_lived:"Odam yashaganmi?",qa_docs:"Hujjatlari tayyormi?",qa_material:"Devor materiali",qa_furn:"Mebeli bormi?",qa_market:"Bino turi",qa_purpose:"Yer maqsadi",qa_comm:"Kommunikatsiyalar",qa_road:"Yo'l",
+ yes:"Ha",no:"Yo'q",unk:"Ko'rsatilmagan — so'rang",lived_yes:"Ha, yashalgan",lived_no:"Yo'q, yangi",
+ d_area:"Mahalla va atrof",qa_mahalla:"Mahalla",qa_metro:"Eng yaqin metro",qa_infra:"Yaqin atrofda",qa_neigh:"Qo'shnilar",qa_hood:"Mahalla haqida",inf_school:"maktab",inf_kg:"bog'cha",inf_market:"bozor",inf_park:"bog'",inf_clinic:"poliklinika",
+ d_seller:"Sotuvchi",d_call:"Qo'ng'iroq qilish",d_source:"E'lonning o'ziga o'tish",d_share:"Ulashish",d_nolink_demo:"Bu namuna e'lon — haqiqiy e'londa shu tugma asl e'lonni (Telegram posti yoki sayt) ochadi.",d_map:"Xaritada ochish",d_nolink:"Bu e'lon havolasiz kelgan — sotuvchiga qo'ng'iroq qiling.",copied:"Havola nusxalandi",d_src:"Manba",d_date:"Sana",d_desc:"Tavsif",d_approx:"Joylashuv taxminiy ko'rsatilgan",
+ road_asph:"Asfalt",road_dirt:"Tuproq yo'l",p_ijs:"Turar joy qurish uchun",p_farm:"Dehqon xo'jaligi",p_com:"Tijorat",
+ n_quiet:"Tinch, oilaviy qo'shnilar",n_mixed:"Aralash — ijarachilar ham bor",n_new:"Yangi uy, qo'shnilar endi ko'chib kelmoqda",n_old:"Ko'p yillik qo'shnilar, mahalla ahil",
+ h_green:"Ko'kalamzor, hovlisi keng",h_busy:"Gavjum, katta yo'l yonida",h_calm:"Tinch ko'cha, mashina kam",h_dev:"Yangi qurilayotgan hudud",
+ demo:"Namuna ma'lumot ko'rsatilmoqda — bular haqiqiy e'lonlar emas. Server ulanganda haqiqiy e'lonlar chiqadi.",
+ saved:"Saqlandi",removed:"Saqlanganlardan olib tashlandi",favEmpty:"Hali hech narsa saqlanmagan. E'lon ichidagi yulduzchani bosing.",
+ addTitle:"E'lon berish",a_type:"Mulk turi",a_price:"Narx, $",a_area:"Maydon, m²",a_sot:"Yer, sotix",a_rooms:"Xonalar",a_desc:"Tavsif (ta'mir, qavat, mo'ljal...)",a_name:"Ismingiz",a_phone:"Telefon",a_owner:"Men mulk egasiman",a_send:"Tekshiruvga yuborish",a_ok:"Yuborildi. Tekshiruvdan so'ng e'lon chiqadi.",a_fail:"Yuborilmadi. Server ulanmagan yoki ilova Telegramdan tashqarida ochilgan.",a_need:"Narx, maydon va telefonni kiriting.",a_pin:"Joylashuv: xaritaning hozirgi markazi olinadi.",
+ src_tg:"Telegram kanal",src_bot:"Bot orqali",src_site:"Sayt e'loni",name_demo:"namuna",
+ seed:"{s} saytidan {d} kuni olingan {n} ta haqiqiy e'lon. Narx va holat o'zgargan bo'lishi mumkin — asl e'londan tekshiring.",upd:"{n} ta e'lon, {d} kuni yangilangan. Narx va holatni asl e'londan tekshiring.",search_ph:"Mahalla, mo'ljal yoki so'z bo'yicha qidirish",t_new:"Yangi",sub_btn:"🔔 Mos e'lon chiqsa xabar berish",sub_ok:"Tayyor. Mos e'lon chiqsa bot xabar beradi. Obunalar: botda /obunalar",sub_limit:"Ko'pi bilan 5 ta obuna. Botda /obunalar orqali o'chiring.",need_tg:"Bu Telegram ichida, server ulanganda ishlaydi.",
+ warn_low:"Narx bozordan juda past. Uyni ko'rmasdan va hujjatni tekshirmasdan oldindan pul o'tkazmang.",
+ calc:"Ipoteka kalkulyatori",calc_down:"Boshlang'ich to'lov, %",calc_rate:"Yillik stavka, %",calc_years:"Muddat, yil",calc_month:"Oylik to'lov",calc_loan:"Kredit summasi",calc_note:"Taxminiy hisob (annuitet). Stavka va shartlar bankka qarab farq qiladi — o'z bankingiz stavkasini kiriting.",calc_no:"Sotuvchi ipotekaga bermasligini yozgan.",
+ chk:"Sotib olishdan oldin tekshiring",chk1:"Kadastr hujjati va egasining pasporti bir-biriga mos kelsin.",chk2:"Mulk garovda yoki taqiqda emasligini notariusda tekshirtiring.",chk3:"Kommunal to'lovlardan qarz yo'qligini so'rang.",chk4:"Uyda kimlar ro'yxatda turishini aniqlang.",chk5:"Notarial shartnomagacha katta pul bermang; zakalat bersangiz tilxat oling.",
+ rep:"Shikoyat qilish",rep_sold:"Sotilgan",rep_wrong:"Ma'lumot noto'g'ri",rep_fraud:"Firibgarlikka o'xshaydi",rep_ok:"Rahmat, tekshiramiz.",a_many:"Bir kunda ko'pi bilan 5 ta e'lon berish mumkin."},
+ru:{tagline:"Жильё в Ташкенте",apt:"Квартира",house:"Дом",land:"Участок",filters:"Фильтры",fav:"Избранное",add:"Подать объявление",
+ all:"Все",found:"{n} объявлений",foundIn:"{d}: {n} объявлений",resetMap:"Весь город",
+ sort_value:"Сначала выгодные",sort_cheap:"Сначала дешёвые",sort_ppm:"Ниже цена за м²",sort_new:"Сначала новые",sort_loc:"Лучшая локация",
+ q_below:"Ниже рынка",q_mort:"Ипотека",q_inst:"Рассрочка",q_barter:"Бартер",q_owner:"От хозяина",q_metro:"Рядом метро",q_new:"Новостройка",q_gas:"Есть газ",
+ legend_good:"дёшево",legend_fair:"по рынку",legend_bad:"дорого",
+ v_great:"Очень хорошая цена",v_good:"Хорошая цена",v_fair:"Рыночная цена",v_high:"Дороговато",v_vhigh:"Сильно дороже",
+ rooms:"{n}-комнатная",roomsN:"комн.",floor:"{a}/{b} этаж",sot:"сот.",perM:"$/м²",perSot:"$/сотка",
+ empty:"По этим условиям ничего не нашлось. Попробуйте смягчить фильтры.",clear:"Сбросить фильтры",more:"Показать ещё",
+ f_district:"Район",f_price:"Цена, $",f_from:"от",f_to:"до",f_rooms:"Комнат",f_area:"Площадь, м²",f_sot:"Участок, соток",f_floor:"Этаж",f_notfirst:"Не первый",f_notlast:"Не последний",
+ f_market:"Тип дома",m_new:"Новостройка",m_sec:"Вторичка",f_reno:"Ремонт",r_none:"Без ремонта",r_box:"Коробка",r_cos:"Средний ремонт",r_euro:"Евроремонт",r_des:"Дизайнерский",
+ f_year:"Год постройки (от)",f_material:"Материал стен",mt_brick:"Кирпич",mt_panel:"Панель",mt_mono:"Монолит",
+ f_terms:"Условия оплаты",f_lived:"Жили ли в квартире",lv_no:"Никто не жил",lv_yes:"Жилая",f_seller:"Продавец",s_owner:"Хозяин",s_realtor:"Риэлтор",s_dev:"Застройщик",
+ f_verdict:"Оценка цены",f_docs:"Документы готовы",f_comm:"Коммуникации",c_gas:"Газ",c_water:"Вода",c_el:"Свет",c_sew:"Канализация",f_metro:"До метро ближе 1 км",
+ apply:"Показать {n} объявлений",reset:"Сбросить",
+ d_price:"Оценка цены",d_vs:"На {p}% {w} медианы района",cheaper:"дешевле",dearer:"дороже",d_same:"На уровне медианы района",d_median:"Медиана: {m} {u}",d_basis_live:"Посчитано по {n} похожим объявлениям.",d_basis_bench:"Похожих объявлений мало — взят средний показатель по району.",
+ sc_price:"Цена",sc_quality:"Качество",sc_loc:"Локация",d_note:"Оценка примерная, по ценам объявлений. Цена сделки обычно ниже.",
+ d_answers:"Ответы на вопросы",qa_mort:"Подходит под ипотеку?",qa_inst:"Есть рассрочка?",qa_barter:"Возможен бартер (обмен)?",qa_reno:"Ремонт",qa_year:"Когда построен?",qa_lived:"Жили ли здесь?",qa_docs:"Документы готовы?",qa_material:"Материал стен",qa_furn:"Есть мебель?",qa_market:"Тип дома",qa_purpose:"Назначение земли",qa_comm:"Коммуникации",qa_road:"Дорога",
+ yes:"Да",no:"Нет",unk:"Не указано — уточните",lived_yes:"Да, жилая",lived_no:"Нет, новая",
+ d_area:"Махалля и окружение",qa_mahalla:"Махалля",qa_metro:"Ближайшее метро",qa_infra:"Рядом",qa_neigh:"Соседи",qa_hood:"О махалле",inf_school:"школа",inf_kg:"детсад",inf_market:"базар",inf_park:"парк",inf_clinic:"поликлиника",
+ d_seller:"Продавец",d_call:"Позвонить",d_source:"Перейти к самому объявлению",d_share:"Поделиться",d_nolink_demo:"Это пример — у настоящего объявления эта кнопка открывает исходное объявление (пост в Telegram или сайт).",d_map:"Открыть на карте",d_nolink:"Объявление пришло без ссылки — позвоните продавцу.",copied:"Ссылка скопирована",d_src:"Источник",d_date:"Дата",d_desc:"Описание",d_approx:"Местоположение указано примерно",
+ road_asph:"Асфальт",road_dirt:"Грунтовая",p_ijs:"Под жилой дом",p_farm:"Дехканское хозяйство",p_com:"Коммерция",
+ n_quiet:"Спокойные, семейные соседи",n_mixed:"Смешанный состав, есть арендаторы",n_new:"Новый дом, соседи только заселяются",n_old:"Соседи живут много лет, дружная махалля",
+ h_green:"Зелёный район, просторный двор",h_busy:"Оживлённо, рядом большая дорога",h_calm:"Тихая улица, мало машин",h_dev:"Район активной застройки",
+ demo:"Показаны примерные данные — это не настоящие объявления. Настоящие появятся после подключения сервера.",
+ saved:"Сохранено",removed:"Убрано из избранного",favEmpty:"Пока ничего не сохранено. Нажмите звёздочку в объявлении.",
+ addTitle:"Подать объявление",a_type:"Тип недвижимости",a_price:"Цена, $",a_area:"Площадь, м²",a_sot:"Земля, соток",a_rooms:"Комнат",a_desc:"Описание (ремонт, этаж, ориентир...)",a_name:"Ваше имя",a_phone:"Телефон",a_owner:"Я собственник",a_send:"Отправить на проверку",a_ok:"Отправлено. Объявление появится после проверки.",a_fail:"Не отправлено. Сервер не подключён или приложение открыто вне Telegram.",a_need:"Укажите цену, площадь и телефон.",a_pin:"Местоположение: берётся текущий центр карты.",
+ src_tg:"Telegram-канал",src_bot:"Через бота",src_site:"Объявление с сайта",name_demo:"пример",
+ seed:"{n} настоящих объявлений с {s}, собраны {d}. Цена и статус могли измениться — проверяйте в исходном объявлении.",upd:"{n} объявлений, обновлено {d}. Цену и статус проверяйте в исходном объявлении.",search_ph:"Поиск по махалле, ориентиру или слову",t_new:"Новое",sub_btn:"🔔 Сообщать о подходящих объявлениях",sub_ok:"Готово. Бот напишет, когда появится подходящее объявление. Подписки: /obunalar в боте",sub_limit:"Не больше 5 подписок. Удалите лишние в боте: /obunalar.",need_tg:"Работает внутри Telegram при подключённом сервере.",
+ warn_low:"Цена намного ниже рынка. Не переводите предоплату, пока не увидели жильё и не проверили документы.",
+ calc:"Ипотечный калькулятор",calc_down:"Первый взнос, %",calc_rate:"Годовая ставка, %",calc_years:"Срок, лет",calc_month:"Платёж в месяц",calc_loan:"Сумма кредита",calc_note:"Примерный расчёт (аннуитет). Ставка и условия зависят от банка — введите ставку своего банка.",calc_no:"Продавец указал, что под ипотеку не продаёт.",
+ chk:"Проверьте перед покупкой",chk1:"Кадастровый документ и паспорт собственника должны совпадать.",chk2:"Проверьте у нотариуса, что нет залога и запрета.",chk3:"Попросите подтверждение, что нет долгов по коммунальным.",chk4:"Узнайте, кто прописан в жилье.",chk5:"Не отдавайте крупную сумму до нотариального договора; за задаток берите расписку.",
+ rep:"Пожаловаться",rep_sold:"Уже продано",rep_wrong:"Данные неверны",rep_fraud:"Похоже на мошенничество",rep_ok:"Спасибо, проверим.",a_many:"Не больше 5 объявлений в день."},
+en:{tagline:"Tashkent homes",apt:"Apartment",house:"House",land:"Land plot",filters:"Filters",fav:"Saved",add:"Post a listing",
+ all:"All",found:"{n} listings",foundIn:"{d}: {n} listings",resetMap:"Whole city",
+ sort_value:"Best value first",sort_cheap:"Cheapest first",sort_ppm:"Lowest price per m²",sort_new:"Newest first",sort_loc:"Best location",
+ q_below:"Below market",q_mort:"Mortgage",q_inst:"Instalments",q_barter:"Barter",q_owner:"From owner",q_metro:"Near metro",q_new:"New build",q_gas:"Gas connected",
+ legend_good:"cheap",legend_fair:"market price",legend_bad:"expensive",
+ v_great:"Very good price",v_good:"Good price",v_fair:"Market price",v_high:"Slightly high",v_vhigh:"Overpriced",
+ rooms:"{n}-room",roomsN:"rooms",floor:"floor {a}/{b}",sot:"sotix",perM:"$/m²",perSot:"$/sotix",
+ empty:"Nothing matches these filters. Try loosening them.",clear:"Clear filters",more:"Show more",
+ f_district:"District",f_price:"Price, $",f_from:"from",f_to:"to",f_rooms:"Rooms",f_area:"Area, m²",f_sot:"Plot size, sotix",f_floor:"Floor",f_notfirst:"Not ground floor",f_notlast:"Not top floor",
+ f_market:"Building type",m_new:"New build",m_sec:"Resale",f_reno:"Renovation",r_none:"Unrenovated",r_box:"Bare shell",r_cos:"Average finish",r_euro:"Modern renovation",r_des:"Designer",
+ f_year:"Built in (from)",f_material:"Wall material",mt_brick:"Brick",mt_panel:"Panel",mt_mono:"Monolith",
+ f_terms:"Payment terms",f_lived:"Lived in",lv_no:"Never lived in",lv_yes:"Lived in",f_seller:"Seller",s_owner:"Owner",s_realtor:"Agent",s_dev:"Developer",
+ f_verdict:"Price rating",f_docs:"Documents ready",f_comm:"Utilities",c_gas:"Gas",c_water:"Water",c_el:"Electricity",c_sew:"Sewerage",f_metro:"Within 1 km of metro",
+ apply:"Show {n} listings",reset:"Reset",
+ d_price:"Price rating",d_vs:"{p}% {w} than the district median",cheaper:"cheaper",dearer:"more expensive",d_same:"At the district median",d_median:"Median: {m} {u}",d_basis_live:"Based on {n} similar listings.",d_basis_bench:"Too few similar listings — district average used.",
+ sc_price:"Price",sc_quality:"Quality",sc_loc:"Location",d_note:"An estimate from asking prices. Sale prices are usually lower.",
+ d_answers:"Answers to your questions",qa_mort:"Mortgage accepted?",qa_inst:"Instalment plan?",qa_barter:"Barter (exchange) possible?",qa_reno:"Renovation",qa_year:"When was it built?",qa_lived:"Has anyone lived here?",qa_docs:"Documents ready?",qa_material:"Wall material",qa_furn:"Furnished?",qa_market:"Building type",qa_purpose:"Land use",qa_comm:"Utilities",qa_road:"Road",
+ yes:"Yes",no:"No",unk:"Not stated — ask the seller",lived_yes:"Yes, lived in",lived_no:"No, brand new",
+ d_area:"Mahalla and surroundings",qa_mahalla:"Mahalla",qa_metro:"Nearest metro",qa_infra:"Nearby",qa_neigh:"Neighbours",qa_hood:"About the mahalla",inf_school:"school",inf_kg:"kindergarten",inf_market:"bazaar",inf_park:"park",inf_clinic:"clinic",
+ d_seller:"Seller",d_call:"Call",d_source:"Go to the original listing",d_share:"Share",d_nolink_demo:"This is a sample — on a real listing this button opens the original (Telegram post or website).",d_map:"Open in maps",d_nolink:"This listing came without a link — call the seller.",copied:"Link copied",d_src:"Source",d_date:"Date",d_desc:"Description",d_approx:"Location is approximate",
+ road_asph:"Paved",road_dirt:"Dirt road",p_ijs:"Residential construction",p_farm:"Farmland",p_com:"Commercial",
+ n_quiet:"Quiet, family neighbours",n_mixed:"Mixed — some tenants",n_new:"New building, neighbours still moving in",n_old:"Long-time neighbours, close-knit mahalla",
+ h_green:"Green area, spacious yard",h_busy:"Busy, next to a main road",h_calm:"Quiet street, little traffic",h_dev:"Area under active development",
+ demo:"Sample data is shown — these are not real listings. Real ones appear once the server is connected.",
+ saved:"Saved",removed:"Removed from saved",favEmpty:"Nothing saved yet. Tap the star inside a listing.",
+ addTitle:"Post a listing",a_type:"Property type",a_price:"Price, $",a_area:"Area, m²",a_sot:"Land, sotix",a_rooms:"Rooms",a_desc:"Description (renovation, floor, landmark...)",a_name:"Your name",a_phone:"Phone",a_owner:"I am the owner",a_send:"Send for review",a_ok:"Sent. The listing appears after review.",a_fail:"Not sent. The server is not connected or the app is open outside Telegram.",a_need:"Enter price, area and phone.",a_pin:"Location: the current map centre is used.",
+ src_tg:"Telegram channel",src_bot:"Via the bot",src_site:"Website listing",name_demo:"sample",
+ seed:"{n} real listings from {s}, collected {d}. Price and status may have changed — check the original listing.",upd:"{n} listings, updated {d}. Check price and status in the original listing.",search_ph:"Search by mahalla, landmark or keyword",t_new:"New",sub_btn:"🔔 Alert me about matching listings",sub_ok:"Done. The bot will message you when a match appears. Manage alerts: /obunalar in the bot",sub_limit:"Up to 5 alerts. Remove some in the bot: /obunalar.",need_tg:"This works inside Telegram once the server is connected.",
+ warn_low:"The price is far below market. Do not send a deposit before seeing the property and checking the documents.",
+ calc:"Mortgage calculator",calc_down:"Down payment, %",calc_rate:"Annual rate, %",calc_years:"Term, years",calc_month:"Monthly payment",calc_loan:"Loan amount",calc_note:"A rough annuity estimate. Rates and terms depend on the bank — enter your bank's rate.",calc_no:"The seller states mortgage is not accepted.",
+ chk:"Check before you buy",chk1:"The cadastre document and the owner's passport must match.",chk2:"Have a notary confirm there is no lien or restriction.",chk3:"Ask for proof there are no utility debts.",chk4:"Find out who is registered at the address.",chk5:"Pay no large sum before the notarised contract; get a receipt for any deposit.",
+ rep:"Report",rep_sold:"Already sold",rep_wrong:"Wrong details",rep_fraud:"Looks like fraud",rep_ok:"Thanks, we will check.",a_many:"Up to 5 listings per day."}
+};
+const LANGS=[["uz","O'z"],["uzc","Ўз"],["ru","Ру"],["en","En"]];
+/* O'zbek lotin -> kirill */
+function toCyr(s){
+  if(!s) return s;
+  s=String(s).replace(/[ʻʼ‘’`]/g,"'");
+  const pairs=[["O'","Ў"],["o'","ў"],["G'","Ғ"],["g'","ғ"],["Sh","Ш"],["SH","Ш"],["sh","ш"],["Ch","Ч"],["CH","Ч"],["ch","ч"],["Yo","Ё"],["yo","ё"],["Yu","Ю"],["yu","ю"],["Ya","Я"],["ya","я"],["Ye","Е"],["ye","е"],["Ts","Ц"],["ts","ц"]];
+  s=s.replace(/(^|[^A-Za-z'])E/g,"$1Э").replace(/(^|[^A-Za-z'])e/g,"$1э").replace(/([aeiou])e/gi,(m,a)=>a+"э");
+  for(const [a,b] of pairs) s=s.split(a).join(b);
+  const m={a:"а",b:"б",d:"д",e:"е",f:"ф",g:"г",h:"ҳ",i:"и",j:"ж",k:"к",l:"л",m:"м",n:"н",o:"о",p:"п",q:"қ",r:"р",s:"с",t:"т",u:"у",v:"в",x:"х",y:"й",z:"з",c:"с",w:"в","'":"ъ"};
+  return s.replace(/[A-Za-z']/g,ch=>{ const lo=ch.toLowerCase(), r=m[lo]; if(!r) return ch; return ch===lo? r : r.toUpperCase(); });
+}
+let lang = store.get("lang", null);
+if(!lang){ const lc=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code)||navigator.language||"uz"; lang = lc.startsWith("ru")?"ru": lc.startsWith("en")?"en":"uz"; }
+function t(k,vars){ const base = lang==="uzc"? "uz" : lang; let s=(I18N[base][k]!==undefined? I18N[base][k] : I18N.uz[k]); if(s===undefined) s=k;
+  if(lang==="uzc") s=toCyr(s).replace(/\{([а-яё]+)\}/g,(m)=>m);
+  if(vars) for(const v in vars) s=s.split(lang==="uzc"? toCyr("{"+v+"}") : "{"+v+"}").join(vars[v]);
+  return s; }
+function dn(d){ return lang==="ru"? d.ru : lang==="en"? d.en : lang==="uzc"? toCyr(d.uz) : d.uz; }
+function tx(s){ return lang==="uzc"? toCyr(s) : s; }   // ma'lumotdagi o'zbekcha matn
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g," ");
+function money(usd){ return "$"+fmt(usd); }
+function sum(usd){ const s=usd*CFG.usdRate; const u = lang==="ru"?["млрд сум","млн сум"]: lang==="en"?["bn UZS","mln UZS"]: ["mlrd so'm","mln so'm"]; const r = s>=1e9? (s/1e9).toFixed(2)+" "+u[0] : Math.round(s/1e6)+" "+u[1]; return tx(r); }
+
+/* ================= NAMUNA MA'LUMOT ================= */
+function demoData(){
+  let seed=20261228; const R=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
+  const pick=a=>a[Math.floor(R()*a.length)], rnd=(a,b)=>a+R()*(b-a);
+  const out=[]; let id=1;
+  const names=["Aziz","Dilshod","Nodira","Sardor","Malika","Jasur","Gulnora","Rustam","Shahlo","Bekzod","Kamola","Otabek"];
+  const agencies=["Poytaxt Uy","Ishonch Realty","Yangi Manzil"], devs=["Namuna Qurilish","Baraka Development"];
+  function seller(market){ const r=R(); const type = market==="new"&&r<.45? "dev" : r<.55? "owner":"realtor";
+    const name = type==="dev"? pick(devs) : type==="realtor"? pick(names)+" · "+pick(agencies) : pick(names);
+    return {type, name, phone:"+998 00 000-"+String(10+Math.floor(R()*89))+"-"+String(10+Math.floor(R()*89))}; }
+  const tri=()=>{ const r=R(); return r<.45? true : r<.8? false : null; };
+  for(const d of DISTRICTS){
+    const mk=(type)=>{
+      const lat=d.c[0]+rnd(-.016,.016), lng=d.c[1]+rnd(-.02,.02), did=nearestDistrict(lat,lng), dd=DMAP[did];
+      const market = type==="land"? null : (R()<(dd.newTown?.9:.4)?"new":"sec");
+      const o={id:"demo"+(id++), type, district:did, mahalla:pick(dd.mah), lat, lng, demo:true,
+        date:new Date(Date.UTC(2026,11,28)-Math.floor(R()*30)*864e5).toISOString().slice(0,10),
+        source:{name:pick(["tg","bot","site","site","tg"]),url:""},
+        mortgage:tri(), installment: market==="new"? R()<.7 : (R()<.15? true : R()<.6? false:null), barter: R()<.18? true : R()<.7? false : null,
+        docs: R()<.75? true : R()<.5? false:null,
+        infra:["school","kg","market","park","clinic"].filter(()=>R()<.55),
+        neighbors: R()<.8? pick(["n_quiet","n_mixed","n_old"]) : null, hood: R()<.8? pick(["h_green","h_busy","h_calm","h_dev"]) : null};
+      if(market==="new"){ o.neighbors = R()<.7? "n_new": o.neighbors; }
+      o.seller=seller(market); o.market=market;
+      if(type==="apt"){
+        o.rooms=pick([1,1,2,2,2,3,3,4]); o.area=Math.round(o.rooms*rnd(17,24)+rnd(12,22));
+        o.floors=market==="new"? pick([9,12,16,9,7]) : pick([4,5,9,9,5]); o.floor=1+Math.floor(R()*o.floors);
+        o.year=market==="new"? pick([2023,2024,2025,2026]) : pick([1968,1975,1982,1988,1995,2008,2015,2019]);
+        o.material=market==="new"? pick(["mono","brick","mono"]) : pick(["panel","brick","brick"]);
+        o.reno=market==="new"? pick(["box","box","euro","des"]) : pick(["none","cos","cos","euro","euro","des"]);
+        o.lived = market==="new"? (o.reno==="box"? false : R()<.3) : true; o.furniture = o.reno==="box"? false : R()<.5;
+        const k={none:.88,box:.93,cos:1,euro:1.1,des:1.2}[o.reno]*(market==="new"?1.05:1)*(o.floor===1||o.floor===o.floors?.96:1);
+        o.price=Math.round(dd.bench*k*rnd(.8,1.22)*o.area/500)*500;
+      } else if(type==="house"){
+        o.rooms=pick([3,4,5,6]); o.area=Math.round(rnd(90,260)); o.sot=Math.round(rnd(2.5,8)*10)/10; o.floors=pick([1,2,2]); o.floor=null;
+        o.year=pick([1978,1990,2005,2014,2020,2024]); o.material="brick"; o.reno=pick(["none","cos","euro","euro","des"]); o.lived=o.year<2024; o.market=o.year>=2023?"new":"sec"; o.furniture=R()<.4;
+        o.comm={gas:R()<.9,water:R()<.95,el:true,sew:R()<.7}; o.road=R()<.85?"asph":"dirt";
+        o.price=Math.round((o.sot*dd.bench*24 + o.area*{none:250,cos:400,euro:600,des:800}[o.reno])*rnd(.82,1.2)/1000)*1000;
+      } else {
+        o.sot=Math.round(rnd(2,12)*10)/10; o.purpose=pick(["ijs","ijs","ijs","com","farm"]);
+        o.comm={gas:R()<.6,water:R()<.7,el:R()<.85,sew:R()<.35}; o.road=R()<.7?"asph":"dirt";
+        o.installment=R()<.1?true:false; o.mortgage=false;
+        o.price=Math.round(o.sot*dd.bench*24*(o.purpose==="farm"?.55:1)*rnd(.75,1.25)/1000)*1000;
+      }
+      out.push(o);
+    };
+    for(let i=0;i<10;i++) mk("apt"); for(let i=0;i<4;i++) mk("house"); for(let i=0;i<4;i++) mk("land");
+  }
+  return out;
+}
+
+/* ================= BAHOLASH: narx — sifat — lokatsiya ================= */
+let ALL=[], MED={};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function unitPrice(o){ return o.type==="land"? o.price/(o.sot||1) : o.price/(o.area||1); }
+function benchFor(o){ const b=DMAP[o.district].bench; return o.type==="land"? b*24 : o.type==="house"? b*1.25 : b; }
+function median(a){ const s=a.slice().sort((x,y)=>x-y), n=s.length; return n? (n%2? s[(n-1)/2] : (s[n/2-1]+s[n/2])/2) : null; }
+function enrich(){
+  const groups={};
+  for(const o of ALL){ if(!DMAP[o.district]) o.district=nearestDistrict(o.lat,o.lng); (groups[o.type+"|"+o.district]=groups[o.type+"|"+o.district]||[]).push(unitPrice(o)); }
+  MED={}; for(const k in groups) if(groups[k].length>=6) MED[k]={m:median(groups[k]), n:groups[k].length};
+  // tumanda o'xshash e'lon kam bo'lsa: shahar bo'yicha (narx / tuman ko'rsatkichi) nisbati medianasi olinadi
+  const ratios={}; for(const o of ALL) (ratios[o.type]=ratios[o.type]||[]).push(unitPrice(o)/benchFor(o));
+  const CITYR={}; for(const k in ratios) CITYR[k]= ratios[k].length>=8? median(ratios[k]) : 1;
+  for(const o of ALL){
+    const d=DMAP[o.district], mt=nearestMetro(o.lat,o.lng); o.metro=mt;
+    const g=MED[o.type+"|"+o.district]; o.med = g? g.m : benchFor(o)*CITYR[o.type]; o.medN = g? g.n : 0;
+    o.unit=unitPrice(o); o.delta=(o.unit-o.med)/o.med;
+    let q=5;
+    if(o.type==="land"){ const c=o.comm||{}; q=3+(c.gas?1.5:0)+(c.water?1.5:0)+(c.el?1.5:0)+(c.sew?1:0)+(o.road==="asph"?1:0)+(o.docs?.5:0)-(o.purpose==="farm"?1.5:0); }
+    else{
+      q+={des:2.5,euro:2,cos:.5,box:-.5,none:-1.5}[o.reno]||0;
+      if(o.year) q+= o.year>=2018?1.5 : o.year>=2005?.8 : o.year>=1980?0 : -1;
+      q+={brick:.7,mono:.5,panel:-.3}[o.material]||0;
+      if(o.type==="apt"&&o.floor&&(o.floor===1||o.floor===o.floors)) q-=.5;
+      if(o.docs) q+=.5;
+      if(o.type==="house"&&o.comm){ q+=(o.comm.gas?0:-1)+(o.comm.sew?0:-.5); }
+    }
+    o.sQ=clamp(q,1,10);
+    let l=2+d.central+(mt.km<=.6?3: mt.km<=1.2?2: mt.km<=2.5?1:0)+(o.infra? o.infra.length*.45:0)+(o.hood==="h_green"||o.hood==="h_calm"?.4:0);
+    o.sL=clamp(l,1,10);
+    o.sP=clamp(5-o.delta*18,1,10);
+    o.adj = o.delta-(o.sQ-5.5)*.03-(o.sL-(3.5+d.central))*.025;   // sifat va joyni hisobga olgan farq
+  }
+  // sifat/joy tuzatishi bahoni bir tomonga surib yubormasligi uchun mulk turi bo'yicha markazlashtiriladi
+  const cen={}; for(const ty of ["apt","house","land"]){ const a=ALL.filter(o=>o.type===ty).map(o=>o.adj); cen[ty]= a.length>=8? median(a) : 0; }
+  for(const o of ALL){ o.adj-=cen[o.type];
+    o.verdict = o.adj<=-.13?"great": o.adj<=-.05?"good": o.adj<.05?"fair": o.adj<.13?"high":"vhigh";
+    o.value = -o.adj;
+  }
+}
+
+/* ================= HOLAT VA FILTRLAR ================= */
+const blank=()=>({district:null,pmin:"",pmax:"",rooms:[],amin:"",amax:"",smin:"",smax:"",notfirst:false,notlast:false,market:[],reno:[],year:"",material:[],mortgage:false,installment:false,barter:false,lived:[],seller:[],below:false,docs:false,metro:false,gas:false,water:false,el:false,sew:false});
+let state={type:store.get("type","apt"), f:blank(), sort:"value", favOnly:false, shown:CFG.pageSize, q:""};
+let seen=new Set(store.get("seen",[]));
+const norm=s=>toCyr(String(s||"").toLowerCase());     // lotin/kirill farqisiz solishtirish
+function textOf(o){ if(!o._t){ const d=DMAP[o.district]; o._t=norm([o.mahalla,o.desc,d.uz,d.ru,d.en,o.metro&&o.metro.name,o.seller&&o.seller.name].join(" ")); } return o._t; }
+function isNew(o){ return o.date && (Date.now()-Date.parse(o.date))<3*864e5; }
+let favs=new Set(store.get("favs",[]));
+let isDemo=false, isSeed=false, isStatic=false, updated="", draft=null;
+function match(o,f,type){
+  if(o.type!==type) return false;
+  if(f.district&&o.district!==f.district) return false;
+  if(f.pmin!==""&&o.price<+f.pmin) return false;
+  if(f.pmax!==""&&o.price>+f.pmax) return false;
+  if(type!=="land"){
+    if(f.rooms.length&&!f.rooms.includes(Math.min(o.rooms||0,4))) return false;
+    if(f.amin!==""&&o.area<+f.amin) return false;
+    if(f.amax!==""&&o.area>+f.amax) return false;
+    if(f.market.length&&!f.market.includes(o.market)) return false;
+    if(f.reno.length&&!f.reno.includes(o.reno)) return false;
+    if(f.year!==""&&!(o.year>=+f.year)) return false;
+    if(f.material.length&&!f.material.includes(o.material)) return false;
+    if(f.lived.length&&!f.lived.includes(o.lived===false?"no":o.lived===true?"yes":"?")) return false;
+    if(f.mortgage&&o.mortgage!==true) return false;
+  }
+  if(type==="apt"){ if(f.notfirst&&o.floor===1) return false; if(f.notlast&&o.floor===o.floors) return false; }
+  if(type!=="apt"){
+    if(f.smin!==""&&!(o.sot>=+f.smin)) return false;
+    if(f.smax!==""&&!(o.sot<=+f.smax)) return false;
+    for(const c of ["gas","water","el","sew"]) if(f[c]&&!(o.comm&&o.comm[c])) return false;
+  }
+  if(f.installment&&o.installment!==true) return false;
+  if(f.barter&&o.barter!==true) return false;
+  if(f.seller.length&&!f.seller.includes(o.seller&&o.seller.type)) return false;
+  if(f.below&&!(o.verdict==="great"||o.verdict==="good")) return false;
+  if(f.docs&&o.docs!==true) return false;
+  if(f.metro&&!(o.metro.km<=1)) return false;
+  return true;
+}
+function results(f){ f=f||state.f; let r=ALL.filter(o=>match(o,f,state.type)); if(state.favOnly) r=r.filter(o=>favs.has(o.id));
+  if(state.q.trim()){ const words=norm(state.q).split(/\s+/).filter(Boolean); r=r.filter(o=>{ const tx_=textOf(o); return words.every(w=>tx_.includes(w)); }); }
+  const s={value:(a,b)=>b.value-a.value, cheap:(a,b)=>a.price-b.price, ppm:(a,b)=>a.unit-b.unit, new:(a,b)=>(b.date||"").localeCompare(a.date||""), loc:(a,b)=>b.sL-a.sL}[state.sort];
+  return r.sort(s); }
+function activeCount(){ const f=state.f, b=blank(); let n=0; for(const k in b){ if(k==="district") continue; if(JSON.stringify(f[k])!==JSON.stringify(b[k])) n++; } return n; }
+
+/* ================= XARITA ================= */
+let map=null, polyLayers={}, markerLayer=null, svgMode=false;
+const VCOL={great:"--good",good:"--good",fair:"--mid",high:"--bad",vhigh:"--bad"};
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function initMap(){
+  const el=document.getElementById("map");
+  if(!window.L){ svgMode=true; return; }
+  map=L.map(el,{preferCanvas:true,zoomControl:false,attributionControl:true,minZoom:10,maxZoom:18});
+  L.control.zoom({position:"bottomright"}).addTo(map);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+  for(const d of DISTRICTS){
+    const p=L.polygon(d.poly,{weight:1.5,fillOpacity:.12}).addTo(map);
+    p.on("click",()=>setDistrict(state.f.district===d.id? null : d.id));
+    p.bindTooltip("",{permanent:true,direction:"center",className:"dlabel",interactive:false});
+    polyLayers[d.id]=p;
+  }
+  markerLayer=L.layerGroup().addTo(map); homeView();
+  map.on("zoomend",()=>{ const z=map.getZoom(); el.classList.toggle("hide-labels", z>=14); for(const id in polyLayers){ const tt=polyLayers[id].getTooltip(); if(tt) tt.setOpacity(z>=14?0:1); } });
+}
+function homeView(){ if(map) map.fitBounds(L.latLngBounds(DISTRICTS.flatMap(d=>d.poly)),{padding:[4,4]}); }
+function drawMap(res){
+  const counts={}; for(const o of ALL) if(match(o,Object.assign({},state.f,{district:null}),state.type)&&(!state.favOnly||favs.has(o.id))) counts[o.district]=(counts[o.district]||0)+1;
+  const acc=cssv("--accent"), ink=cssv("--ink");
+  if(svgMode) return drawSvg(res,counts);
+  for(const d of DISTRICTS){ const sel=state.f.district===d.id, dim=state.f.district&&!sel;
+    polyLayers[d.id].setStyle({color:sel?ink:acc,weight:sel?2.5:1.2,fillColor:acc,fillOpacity:sel?.05: dim?.04 : .06+.2*Math.min(1,(counts[d.id]||0)/10)});
+    polyLayers[d.id].setTooltipContent(esc(dn(d))+"<span>"+(counts[d.id]||0)+"</span>"); }
+  markerLayer.clearLayers();
+  const col={}; for(const k in VCOL) col[k]=cssv(VCOL[k]); const surf=cssv("--surface");
+  for(const o of res.slice(0,2500)){ const c=col[o.verdict];
+    L.circleMarker([o.lat,o.lng],{radius:7,color:surf,weight:2,fillColor:c,fillOpacity:1}).addTo(markerLayer).on("click",()=>openDetail(o.id)); }
+}
+function drawSvg(res,counts){
+  const el=document.getElementById("map"), W=860,H=520, la0=41.155,la1=41.435,lo0=69.105,lo1=69.64;
+  const X=lng=>(lng-lo0)/(lo1-lo0)*W, Y=lat=>(la1-lat)/(la1-la0)*H;
+  let h='<svg class="svgmap" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">';
+  for(const d of DISTRICTS){ const sel=state.f.district===d.id, dim=state.f.district&&!sel;
+    h+='<path data-d="'+d.id+'" d="M'+d.poly.map(p=>X(p[1]).toFixed(1)+","+Y(p[0]).toFixed(1)).join("L")+'Z" fill="var(--accent)" fill-opacity="'+(sel?.45:dim?.1:.16+.22*Math.min(1,(counts[d.id]||0)/10))+'"/>'; }
+  for(const o of res) h+='<circle data-id="'+o.id+'" cx="'+X(o.lng).toFixed(1)+'" cy="'+Y(o.lat).toFixed(1)+'" r="5.5" fill="var('+VCOL[o.verdict]+')" stroke="var(--surface)" stroke-width="1.5" style="cursor:pointer"/>';
+  for(const d of DISTRICTS) h+='<text x="'+X(d.c[1]).toFixed(1)+'" y="'+Y(d.c[0]).toFixed(1)+'">'+esc(dn(d))+'</text>';
+  el.innerHTML=h+"</svg>";
+  el.onclick=e=>{ const id=e.target.getAttribute("data-id"), dd=e.target.getAttribute("data-d"); if(id) openDetail(id); else if(dd) setDistrict(state.f.district===dd?null:dd); };
+}
+function setDistrict(id){ state.f.district=id; state.shown=CFG.pageSize; haptic(); render();
+  if(map){ if(id) map.fitBounds(L.polygon(DMAP[id].poly).getBounds(),{padding:[12,12]}); else homeView(); } }
+
+/* ================= CHIZISH ================= */
+const $=id=>document.getElementById(id);
+function haptic(){ try{ tg&&tg.HapticFeedback&&tg.HapticFeedback.selectionChanged(); }catch(e){} }
+function toast(msg){ const el=$("toast"); el.textContent=msg; el.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("on"),Math.max(2200,msg.length*55)); }
+const GLYPH={apt:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M10 42V8h20v34M30 20h8v22M6 42h36"/><path d="M16 15h3M23 15h3M16 22h3M23 22h3M16 29h3M23 29h3M18 42v-6h6v6"/></svg>',
+ house:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M6 22 24 8l18 14M10 20v20h28V20"/><path d="M20 40V28h8v12M4 40h40"/></svg>',
+ land:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M6 34 16 14l26 4-6 22Z"/><path d="M16 14v-6M42 18v-6M6 34v-6M36 40v-6" stroke-dasharray="2 3"/></svg>'};
+function titleOf(o){ if(o.type==="land") return o.sot+" "+t("sot")+" · "+t("land").toLowerCase();
+  const a=[]; if(o.rooms) a.push(t("rooms",{n:o.rooms})); a.push(o.area+" m²"); if(o.type==="apt"&&o.floor) a.push(t("floor",{a:o.floor,b:o.floors})); if(o.type==="house"&&o.sot) a.push(o.sot+" "+t("sot")); return a.join(" · "); }
+function unitLabel(o){ return money(o.unit)+" "+(o.type==="land"? t("perSot").replace("$",""): t("perM").replace("$","")).replace(/^\//,"/"); }
+function card(o){ const d=DMAP[o.district]; const tags=['<span class="tag v '+o.verdict+'">'+t("v_"+o.verdict)+'</span>'];
+  if(isNew(o)) tags.unshift('<span class="tag new">'+t("t_new")+'</span>');
+  if(o.type!=="land"&&o.reno) tags.push('<span class="tag">'+t("r_"+o.reno)+'</span>');
+  if(o.mortgage===true) tags.push('<span class="tag">'+t("q_mort")+'</span>');
+  if(o.installment===true) tags.push('<span class="tag">'+t("q_inst")+'</span>');
+  if(o.barter===true) tags.push('<span class="tag">'+t("q_barter")+'</span>');
+  if(o.seller&&o.seller.type==="owner") tags.push('<span class="tag">'+t("q_owner")+'</span>');
+  return '<button class="card'+(seen.has(o.id)?" seen":"")+'" data-id="'+esc(o.id)+'"><div class="thumb">'+GLYPH[o.type]+(o.photo? '<img loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" src="'+esc(o.photo)+'" alt="">' : "")+'</div><div><div><span class="price">'+money(o.price)+'</span><span class="ppm">'+unitLabel(o)+'</span></div><div class="title">'+esc(titleOf(o))+'</div><div class="where">'+esc(dn(d))+(o.mahalla? ", "+esc(tx(o.mahalla)) : "")+(o.metro.km<=1.5? " · Ⓜ "+esc(tx(o.metro.name))+" "+o.metro.km.toFixed(1)+" km":"")+'</div><div class="tags">'+tags.join("")+'</div></div></button>'; }
+const QUICK={apt:["below","mortgage","installment","barter","owner","metro","new"],house:["below","mortgage","installment","barter","owner","gas"],land:["below","installment","barter","owner","gas"]};
+const QLBL={below:"q_below",mortgage:"q_mort",installment:"q_inst",barter:"q_barter",owner:"q_owner",metro:"q_metro",new:"q_new",gas:"q_gas"};
+function qOn(k){ const f=state.f; return k==="owner"? f.seller.length===1&&f.seller[0]==="owner" : k==="new"? f.market.length===1&&f.market[0]==="new" : !!f[k]; }
+function qToggle(k){ const f=state.f; if(k==="owner") f.seller=qOn(k)?[]:["owner"]; else if(k==="new") f.market=qOn(k)?[]:["new"]; else f[k]=!f[k]; }
+function render(){
+  document.documentElement.lang = lang==="uzc"?"uz-Cyrl":lang;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+  $("lang").innerHTML=LANGS.map(l=>'<button data-l="'+l[0]+'" aria-pressed="'+(lang===l[0])+'">'+l[1]+'</button>').join("");
+  $("typeSeg").innerHTML=["apt","house","land"].map(k=>'<button data-type="'+k+'" aria-pressed="'+(state.type===k)+'">'+t(k)+'</button>').join("");
+  const dark=document.documentElement.dataset.theme==="dark";
+  $("themeBtn").innerHTML=dark? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>' : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg>';
+  $("demoNote").hidden=!(isDemo||isSeed||(isStatic&&updated)); $("demoNote").textContent= isStatic? t("upd",{d:updated,n:ALL.length}) : isSeed? t("seed",{s:window.UYIM_SEED.source,d:window.UYIM_SEED.date,n:ALL.length}) : t("demo");
+  $("addNav").hidden=isStatic;       // serversiz rejimda e'lon berish, obuna va shikoyat yo'q
+  $("legend").innerHTML='<span><i style="background:var(--good)"></i>'+t("legend_good")+'</span><span><i style="background:var(--mid)"></i>'+t("legend_fair")+'</span><span><i style="background:var(--bad)"></i>'+t("legend_bad")+'</span>';
+  $("mapReset").hidden=!state.f.district; $("mapReset").textContent=t("resetMap");
+  const res=results(), noD=Object.assign({},state.f,{district:null}); const cnt={}; let total=0;
+  for(const o of ALL) if(match(o,noD,state.type)&&(!state.favOnly||favs.has(o.id))){ cnt[o.district]=(cnt[o.district]||0)+1; total++; }
+  $("districtStrip").innerHTML='<button class="chip" data-d="" aria-pressed="'+(!state.f.district)+'">'+t("all")+'<b>'+total+'</b></button>'+DISTRICTS.map(d=>'<button class="chip" data-d="'+d.id+'" aria-pressed="'+(state.f.district===d.id)+'">'+esc(dn(d))+'<b>'+(cnt[d.id]||0)+'</b></button>').join("");
+  $("countTitle").textContent= state.f.district? t("foundIn",{d:dn(DMAP[state.f.district]),n:res.length}) : t("found",{n:res.length});
+  $("sortSel").innerHTML=["value","cheap","ppm","new","loc"].map(s=>'<option value="'+s+'"'+(state.sort===s?" selected":"")+'>'+t("sort_"+s)+'</option>').join("");
+  $("q").placeholder=t("search_ph"); $("subBtn").textContent=t("sub_btn"); $("subBtn").hidden=state.favOnly||isStatic;
+  $("quick").innerHTML=QUICK[state.type].map(k=>'<button class="chip" data-q="'+k+'" aria-pressed="'+qOn(k)+'">'+t(QLBL[k])+'</button>').join("");
+  $("list").innerHTML= res.length? res.slice(0,state.shown).map(card).join("") : '<div class="empty">'+(state.favOnly&&!favs.size? t("favEmpty") : t("empty")+'<br><button id="clearBtn">'+t("clear")+'</button>')+'</div>';
+  $("moreBtn").hidden=res.length<=state.shown; $("moreBtn").textContent=t("more")+" ("+(res.length-state.shown)+")";
+  const n=activeCount();
+  $("filterNav").innerHTML=t("filters")+(n? '<span class="badge">'+n+'</span>':"");
+  $("favNav").innerHTML="★ "+t("fav")+(favs.size? '<span class="badge">'+favs.size+'</span>':""); $("favNav").setAttribute("aria-pressed",state.favOnly);
+  $("addNav").textContent="+ "+t("add");
+  drawMap(res);
+}
+
+/* ---------- filtr oynasi ---------- */
+function chips(key,opts){ return '<div class="opts">'+opts.map(o=>'<button class="chip" data-multi="'+key+'" data-val="'+o[0]+'" aria-pressed="'+draft[key].includes(o[0])+'">'+o[1]+'</button>').join("")+'</div>'; }
+function chk(key,label){ return '<label class="check"><input type="checkbox" data-bool="'+key+'"'+(draft[key]?" checked":"")+'>'+label+'</label>'; }
+function num(key,ph){ return '<input class="inp" inputmode="numeric" data-num="'+key+'" placeholder="'+ph+'" value="'+esc(draft[key])+'">'; }
+function renderFilter(){
+  const T=state.type; let h='';
+  h+='<div class="fgroup"><label>'+t("f_district")+'</label><select class="inp" data-sel="district"><option value="">'+t("all")+'</option>'+DISTRICTS.map(d=>'<option value="'+d.id+'"'+(draft.district===d.id?" selected":"")+'>'+esc(dn(d))+'</option>').join("")+'</select></div>';
+  h+='<div class="fgroup"><label>'+t("f_price")+'</label><div class="row2">'+num("pmin",t("f_from"))+num("pmax",t("f_to"))+'</div></div>';
+  if(T!=="land"){
+    h+='<div class="fgroup"><label>'+t("f_rooms")+'</label>'+chips("rooms",[[1,"1"],[2,"2"],[3,"3"],[4,"4+"]])+'</div>';
+    h+='<div class="fgroup"><label>'+t("f_area")+'</label><div class="row2">'+num("amin",t("f_from"))+num("amax",t("f_to"))+'</div></div>';
+  }
+  if(T!=="apt") h+='<div class="fgroup"><label>'+t("f_sot")+'</label><div class="row2">'+num("smin",t("f_from"))+num("smax",t("f_to"))+'</div></div>';
+  if(T==="apt") h+='<div class="fgroup"><span class="flabel">'+t("f_floor")+'</span>'+chk("notfirst",t("f_notfirst"))+chk("notlast",t("f_notlast"))+'</div>';
+  if(T!=="land"){
+    h+='<div class="fgroup"><label>'+t("f_market")+'</label>'+chips("market",[["new",t("m_new")],["sec",t("m_sec")]])+'</div>';
+    h+='<div class="fgroup"><label>'+t("f_reno")+'</label>'+chips("reno",["none","box","cos","euro","des"].map(r=>[r,t("r_"+r)]))+'</div>';
+    h+='<div class="fgroup"><label>'+t("f_year")+'</label>'+num("year","2015")+'</div>';
+    h+='<div class="fgroup"><label>'+t("f_material")+'</label>'+chips("material",["brick","panel","mono"].map(r=>[r,t("mt_"+r)]))+'</div>';
+    h+='<div class="fgroup"><label>'+t("f_lived")+'</label>'+chips("lived",[["no",t("lv_no")],["yes",t("lv_yes")]])+'</div>';
+  }
+  if(T!=="apt") h+='<div class="fgroup"><span class="flabel">'+t("f_comm")+'</span>'+chk("gas",t("c_gas"))+chk("water",t("c_water"))+chk("el",t("c_el"))+chk("sew",t("c_sew"))+'</div>';
+  h+='<div class="fgroup"><span class="flabel">'+t("f_terms")+'</span>'+(T!=="land"?chk("mortgage",t("q_mort")):"")+chk("installment",t("q_inst"))+chk("barter",t("q_barter"))+'</div>';
+  h+='<div class="fgroup"><label>'+t("f_seller")+'</label>'+chips("seller",[["owner",t("s_owner")],["realtor",t("s_realtor")],["dev",t("s_dev")]])+'</div>';
+  h+='<div class="fgroup"><span class="flabel">'+t("f_verdict")+'</span>'+chk("below",t("q_below"))+chk("docs",t("f_docs"))+chk("metro",t("f_metro"))+'</div>';
+  $("filterBody").innerHTML=h; updApply();
+}
+function updApply(){ $("fApply").textContent=t("apply",{n:ALL.filter(o=>match(o,draft,state.type)).length}); $("fReset").textContent=t("reset"); }
+
+/* ---------- e'lon tafsiloti ---------- */
+function tri(v,y,n){ return v===true? '<span class="yes">'+(y||t("yes"))+'</span>' : v===false? '<span class="no">'+(n||t("no"))+'</span>' : '<span class="unk">'+t("unk")+'</span>'; }
+function val(v){ return v? esc(v) : '<span class="unk">'+t("unk")+'</span>'; }
+function row(q,a){ return '<div><dt>'+q+'</dt><dd>'+a+'</dd></div>'; }
+let currentId=null;
+function openDetail(id){ const o=ALL.find(x=>String(x.id)===String(id)); if(!o) return; currentId=o.id; const d=DMAP[o.district];
+  $("dHead").textContent=dn(d)+(o.mahalla? ", "+tx(o.mahalla):"");
+  const pct=Math.round(Math.abs(o.delta)*100), pos=clamp(50+o.delta*100*1.6,4,96), u=o.type==="land"?t("perSot"):t("perM");
+  let h='<div class="d-hero">'+GLYPH[o.type]+(o.photo? '<img referrerpolicy="no-referrer" onerror="this.remove()" src="'+esc(o.photo)+'" alt="">' : "")+'</div>';
+  h+='<div class="d-price">'+money(o.price)+'</div><div class="d-sub">≈ '+sum(o.price)+' · '+unitLabel(o)+'</div><div class="d-title">'+esc(titleOf(o))+'</div>';
+  h+='<div class="panel"><h4>'+t("d_price")+'</h4><div class="verdict '+o.verdict+'">'+t("v_"+o.verdict)+'</div><div class="d-sub">'+(pct<1? t("d_same") : t("d_vs",{p:pct,w:o.delta<0?t("cheaper"):t("dearer")}))+'</div>';
+  h+='<div class="gauge"><span class="pin" style="left:'+pos+'%">'+(o.delta<0?"−":"+")+pct+'%</span></div><div class="gauge-ends"><span>−30%</span><span>'+t("d_median",{m:money(o.med),u:u.replace("$","")})+'</span><span>+30%</span></div>';
+  h+='<div class="scores">'+[["sc_price",o.sP],["sc_quality",o.sQ],["sc_loc",o.sL]].map(s=>'<div class="score"><b>'+s[1].toFixed(1)+'</b><span>'+t(s[0])+'</span><i><em style="width:'+s[1]*10+'%"></em></i></div>').join("")+'</div>';
+  h+='<div class="note">'+(o.medN? t("d_basis_live",{n:o.medN}) : t("d_basis_bench"))+" "+t("d_note")+'</div></div>';
+  if(o.delta<=-.35) h+='<div class="warn">'+t("warn_low")+'</div>';
+  h+='<div class="panel"><h4>'+t("d_answers")+'</h4><dl class="qa">';
+  if(o.type!=="land") h+=row(t("qa_mort"),tri(o.mortgage));
+  h+=row(t("qa_inst"),tri(o.installment))+row(t("qa_barter"),tri(o.barter));
+  if(o.type!=="land"){ h+=row(t("qa_reno"),o.reno?t("r_"+o.reno):val(null))+row(t("qa_year"),val(o.year))+row(t("qa_lived"),tri(o.lived===true?false:o.lived===false?true:null,t("lived_no"),t("lived_yes")).replace('class="no"','class=""'))+row(t("qa_market"),o.market?t("m_"+o.market):val(null))+row(t("qa_material"),o.material?t("mt_"+o.material):val(null))+row(t("qa_furn"),tri(o.furniture)); }
+  if(o.type==="land") h+=row(t("qa_purpose"),o.purpose?t("p_"+o.purpose):val(null));
+  if(o.type!=="apt"){ const c=o.comm; h+=row(t("qa_comm"), c? ["gas","water","el","sew"].map(k=>'<span class="'+(c[k]?"yes":"no")+'">'+t("c_"+k)+(c[k]?" ✓":" ✕")+'</span>').join(" ") : val(null))+row(t("qa_road"),o.road?t("road_"+o.road):val(null)); }
+  h+=row(t("qa_docs"),tri(o.docs))+'</dl></div>';
+  h+='<div class="panel"><h4>'+t("d_area")+'</h4><dl class="qa">'+row(t("qa_mahalla"),val(o.mahalla&&tx(o.mahalla)))+row(t("qa_metro"),esc(tx(o.metro.name))+" · "+o.metro.km.toFixed(1)+" km")+row(t("qa_infra"),o.infra&&o.infra.length? o.infra.map(i=>t("inf_"+i)).join(", ") : val(null))+row(t("qa_hood"),o.hood? (I18N.uz[o.hood]? t(o.hood) : esc(tx(o.hood))) : val(null))+row(t("qa_neigh"),o.neighbors? (I18N.uz[o.neighbors]? t(o.neighbors) : esc(tx(o.neighbors))) : val(null))+'</dl>'+(o.approx||o.demo? '<div class="note">'+t("d_approx")+'</div>':"")+'</div>';
+  if(o.desc) h+='<div class="panel"><h4>'+t("d_desc")+'</h4><div class="desc">'+esc(o.desc)+'</div></div>';
+  const s=o.seller||{}; const sname=(s.name||"—")+(o.demo? " ("+t("name_demo")+")":"");
+  h+='<div class="panel"><h4>'+t("d_seller")+'</h4><div class="seller"><div class="avatar">'+esc((s.name||"?").trim().charAt(0).toUpperCase())+'</div><div><b>'+esc(tx(sname))+'</b><small>'+(s.type? t("s_"+s.type):"")+'</small></div></div>'+(s.phone? '<a class="phone" href="tel:'+esc(s.phone.replace(/[^+\d]/g,""))+'">'+esc(s.phone)+'</a>' : '<div class="note">'+t("unk")+'</div>');
+  h+='<dl class="qa" style="margin-top:10px">'+row(t("d_src"),esc(o.source? (I18N.uz["src_"+o.source.name]? t("src_"+o.source.name) : o.source.name) : "—"))+row(t("d_date"),esc(o.date||"—"))+'</dl>'+(srcUrl(o)? '<a class="phone" style="font-size:15px" data-ext href="'+esc(srcUrl(o))+'">'+t("d_source")+' ↗</a>' : o.demo? "" : '<div class="note">'+t("d_nolink")+'</div>')+'<a class="phone" style="font-size:15px" data-ext href="'+mapUrl(o)+'">'+t("d_map")+' ↗</a></div>';
+  if(o.type!=="land") h+='<div class="panel"><h4>'+t("calc")+'</h4>'+(o.mortgage===false? '<div class="note" style="margin:0 0 10px">'+t("calc_no")+'</div>':"")+'<div class="calc"><div><label>'+t("calc_down")+'</label><input class="inp" id="cDown" inputmode="decimal" value="'+esc(store.get("cDown",25))+'"></div><div><label>'+t("calc_rate")+'</label><input class="inp" id="cRate" inputmode="decimal" value="'+esc(store.get("cRate",20))+'"></div><div><label>'+t("calc_years")+'</label><input class="inp" id="cYears" inputmode="numeric" value="'+esc(store.get("cYears",15))+'"></div></div><div id="cOut"></div><div class="note">'+t("calc_note")+'</div></div>';
+  h+='<div class="panel"><h4>'+t("chk")+'</h4><ul class="chk">'+[1,2,3,4,5].map(i=>'<li>'+t("chk"+i)+'</li>').join("")+'</ul></div>';
+  if(!o.demo&&!isStatic&&!isSeed) h+='<div id="repBox"><button class="linkbtn" id="repBtn">'+t("rep")+'</button></div>';
+  $("detailBody").innerHTML=h; $("detailBody").scrollTop=0; calc();
+  if(!seen.has(o.id)){ seen.add(o.id); store.set("seen",[...seen].slice(-600)); const c=document.querySelector('.card[data-id="'+CSS.escape(String(o.id))+'"]'); if(c) c.classList.add("seen"); }
+  let f=''; if(s.phone) f+='<a class="btn primary" href="tel:'+esc(s.phone.replace(/[^+\d]/g,""))+'">'+t("d_call")+'</a>';
+  if(srcUrl(o)) f+='<a class="btn ghost" data-ext href="'+esc(srcUrl(o))+'">'+t("d_source")+'</a>';
+  else if(o.demo) f+='<button class="btn ghost" id="dDemoLink">'+t("d_source")+'</button>';
+  if(CFG.bot&&!o.demo) f+='<button class="btn ghost" id="dShare" style="flex:.6">'+t("d_share")+'</button>';
+  $("detailFoot").innerHTML=f; $("detailFoot").hidden=!f; favIcon(); openSheet("detailSheet"); }
+function mapUrl(o){ return "https://yandex.com/maps/?pt="+o.lng.toFixed(5)+","+o.lat.toFixed(5)+"&z=16&l=map"; }
+function srcUrl(o){ const u=o.source&&o.source.url; return u&&/^https:\/\//i.test(u)? u : ""; }
+/* tashqi havola: Telegram ichida t.me havolalari Telegramning o'zida, qolganlari brauzerda ochiladi */
+function openExt(u){ try{ if(tg){ if(/^https:\/\/(t\.me|telegram\.me)\//i.test(u)) tg.openTelegramLink(u); else tg.openLink(u); return; } }catch(e){} window.open(u,"_blank","noopener"); }
+function shareUrl(id){ return "https://t.me/"+CFG.bot.replace(/^@/,"")+"?startapp="+encodeURIComponent(id); }
+function share(){ const o=ALL.find(x=>x.id===currentId); if(!o) return; const u=shareUrl(o.id), txt=money(o.price)+" · "+titleOf(o)+" · "+dn(DMAP[o.district]);
+  try{ if(tg){ tg.openTelegramLink("https://t.me/share/url?url="+encodeURIComponent(u)+"&text="+encodeURIComponent(txt)); return; } }catch(e){}
+  if(navigator.clipboard) navigator.clipboard.writeText(u).then(()=>toast(t("copied")),()=>{}); }
+function calc(){ const o=ALL.find(x=>x.id===currentId), out=$("cOut"); if(!o||!out) return;
+  const num=id=>parseFloat(String($(id).value).replace(",","."))||0, down=clamp(num("cDown"),0,95), rate=clamp(num("cRate"),0,80), yrs=clamp(num("cYears"),1,40);
+  const loan=o.price*(1-down/100), n=yrs*12, r=rate/1200, m= r? loan*r/(1-Math.pow(1+r,-n)) : loan/n;
+  out.innerHTML='<div class="calc-out"><span>'+t("calc_month")+'</span><b>'+tx(fmt(m*CFG.usdRate)+(lang==="ru"?" сум":lang==="en"?" UZS":" so'm"))+'</b></div><div class="d-sub">≈ '+money(m)+' · '+t("calc_loan")+": "+money(loan)+'</div>';
+  store.set("cDown",down); store.set("cRate",rate); store.set("cYears",yrs); }
+async function api(path,body){ if(!tg||!tg.initData||isDemo||isSeed){ toast(t("need_tg")); return null; }
+  try{ const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({initData:tg.initData},body))}); if(!r.ok) throw 0; return await r.json(); }catch(e){ toast(t("a_fail")); return null; } }
+async function subscribe(){ const j=await api("api/subscribe",{type:state.type,f:state.f,lang:lang==="uzc"?"uz":lang}); if(j) toast(t(j.ok?"sub_ok":"sub_limit")); }
+async function report(reason){ const j=await api("api/report",{id:currentId,reason}); if(j){ toast(t("rep_ok")); $("repBox").innerHTML=""; } }
+function favIcon(){ $("dFav").textContent=favs.has(currentId)?"★":"☆"; $("dFav").style.color=favs.has(currentId)?"var(--saffron)":""; }
+
+/* ---------- e'lon berish ---------- */
+let addType="apt";
+function renderAdd(){
+  $("addBody").innerHTML='<div class="fgroup"><label>'+t("a_type")+'</label><div class="opts">'+["apt","house","land"].map(k=>'<button class="chip" data-atype="'+k+'" aria-pressed="'+(addType===k)+'">'+t(k)+'</button>').join("")+'</div></div>'+
+  '<div class="row2"><div class="fgroup"><label>'+t("a_price")+'</label><input class="inp" id="aPrice" inputmode="numeric"></div><div class="fgroup"><label>'+(addType==="land"?t("a_sot"):t("a_area"))+'</label><input class="inp" id="aArea" inputmode="decimal"></div></div>'+
+  (addType!=="land"? '<div class="fgroup"><label>'+t("a_rooms")+'</label><input class="inp" id="aRooms" inputmode="numeric"></div>':"")+
+  '<div class="fgroup"><label>'+t("a_desc")+'</label><textarea class="inp" id="aDesc"></textarea></div>'+
+  '<div class="fgroup">'+'<label class="check"><input type="checkbox" id="aMort">'+t("q_mort")+'</label><label class="check"><input type="checkbox" id="aInst">'+t("q_inst")+'</label><label class="check"><input type="checkbox" id="aBart">'+t("q_barter")+'</label><label class="check"><input type="checkbox" id="aOwner" checked>'+t("a_owner")+'</label></div>'+
+  '<div class="row2"><div class="fgroup"><label>'+t("a_name")+'</label><input class="inp" id="aName" value="'+esc(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user? tg.initDataUnsafe.user.first_name||"" : "")+'"></div><div class="fgroup"><label>'+t("a_phone")+'</label><input class="inp" id="aPhone" inputmode="tel" placeholder="+998"></div></div><div class="note">'+t("a_pin")+'</div>';
+  $("addSend").textContent=t("a_send"); }
+async function sendAdd(){
+  const price=+$("aPrice").value, area=+String($("aArea").value).replace(",","."), phone=$("aPhone").value.trim();
+  if(!price||!area||phone.replace(/\D/g,"").length<9){ toast(t("a_need")); return; }
+  const c= map? map.getCenter() : {lat:41.30,lng:69.265};
+  const o={type:addType,price,lat:c.lat,lng:c.lng,district:nearestDistrict(c.lat,c.lng),desc:$("aDesc").value.trim(),mortgage:$("aMort").checked||null,installment:$("aInst").checked||null,barter:$("aBart").checked||null,
+    seller:{type:$("aOwner").checked?"owner":"realtor",name:$("aName").value.trim(),phone}};
+  if(addType==="land") o.sot=area; else { o.area=area; o.rooms=+($("aRooms")||{}).value||null; }
+  try{ const r=await fetch(CFG.submit,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:tg?tg.initData:"",listing:o})}); if(r.status===429){ toast(t("a_many")); return; } if(!r.ok) throw 0; toast(t("a_ok")); closeSheets(); }
+  catch(e){ toast(t("a_fail")); } }
+
+/* ---------- oynalar ---------- */
+function openSheet(id){ closeSheets(true); $(id).classList.add("on"); $("scrim").classList.add("on"); document.body.style.overflow="hidden"; try{ if(tg){ tg.BackButton.show(); } }catch(e){} }
+function closeSheets(keep){ document.querySelectorAll(".sheet.on").forEach(s=>s.classList.remove("on")); if(!keep){ $("scrim").classList.remove("on"); document.body.style.overflow=""; try{ tg&&tg.BackButton.hide(); }catch(e){} } }
+function setTheme(th){ document.documentElement.dataset.theme=th; store.set("theme",th); try{ if(tg){ const c=th==="dark"?"#0D171C":"#EEF3F4"; tg.setHeaderColor(c); tg.setBackgroundColor(c); } }catch(e){} }
+
+/* ================= HODISALAR ================= */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button,a"); if(!b) return;
+  if(b.hasAttribute("data-ext")){ e.preventDefault(); openExt(b.getAttribute("href")); return; }
+  if(b.id==="dShare"){ share(); return; }
+  if(b.id==="subBtn"){ subscribe(); return; }
+  if(b.id==="repBtn"){ $("repBox").innerHTML='<div class="opts" style="margin-top:12px">'+["sold","wrong","fraud"].map(r=>'<button class="chip" data-rep="'+r+'">'+t("rep_"+r)+'</button>').join("")+'</div>'; return; }
+  if(b.dataset.rep){ report(b.dataset.rep); return; }
+  if(b.id==="dDemoLink"){ toast(t("d_nolink_demo")); return; }
+  if(b.dataset.l){ lang=b.dataset.l; store.set("lang",lang); render(); }
+  else if(b.dataset.type){ state.type=b.dataset.type; store.set("type",state.type); const d=state.f.district; state.f=blank(); state.f.district=d; state.shown=CFG.pageSize; haptic(); render(); }
+  else if(b.id==="themeBtn"){ setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"); render(); }
+  else if(b.dataset.d!==undefined&&b.closest("#districtStrip")){ setDistrict(b.dataset.d||null); }
+  else if(b.id==="mapReset"){ setDistrict(null); }
+  else if(b.dataset.q){ qToggle(b.dataset.q); state.shown=CFG.pageSize; haptic(); render(); }
+  else if(b.classList.contains("card")){ openDetail(b.dataset.id); }
+  else if(b.id==="moreBtn"){ state.shown+=CFG.pageSize; render(); }
+  else if(b.id==="clearBtn"){ state.f=blank(); state.favOnly=false; state.q=""; $("q").value=""; render(); homeView(); }
+  else if(b.id==="filterNav"){ draft=JSON.parse(JSON.stringify(state.f)); renderFilter(); openSheet("filterSheet"); }
+  else if(b.id==="favNav"){ state.favOnly=!state.favOnly; state.shown=CFG.pageSize; render(); }
+  else if(b.id==="addNav"){ addType=state.type; renderAdd(); openSheet("addSheet"); }
+  else if(b.dataset.atype){ addType=b.dataset.atype; renderAdd(); }
+  else if(b.id==="addSend"){ sendAdd(); }
+  else if(b.dataset.multi){ const k=b.dataset.multi, v=isNaN(+b.dataset.val)? b.dataset.val : +b.dataset.val, i=draft[k].indexOf(v); if(i<0) draft[k].push(v); else draft[k].splice(i,1); b.setAttribute("aria-pressed",i<0); updApply(); }
+  else if(b.id==="fReset"){ draft=blank(); renderFilter(); }
+  else if(b.id==="fApply"){ state.f=draft; state.shown=CFG.pageSize; closeSheets(); render(); if(map&&state.f.district) map.fitBounds(L.polygon(DMAP[state.f.district].poly).getBounds(),{padding:[12,12]}); }
+  else if(b.id==="dFav"){ if(favs.has(currentId)){ favs.delete(currentId); toast(t("removed")); } else { favs.add(currentId); toast(t("saved")); } store.set("favs",[...favs]); favIcon(); haptic(); render(); }
+  else if(b.hasAttribute("data-close")){ closeSheets(); }
+});
+$("scrim").addEventListener("click",()=>closeSheets());
+let qT; $("q").addEventListener("input",e=>{ clearTimeout(qT); qT=setTimeout(()=>{ state.q=e.target.value; state.shown=CFG.pageSize; render(); },250); });
+$("detailBody").addEventListener("input",e=>{ if(["cDown","cRate","cYears"].includes(e.target.id)) calc(); });
+$("sortSel").addEventListener("change",e=>{ state.sort=e.target.value; render(); });
+$("filterBody").addEventListener("input",e=>{ const el=e.target; if(el.dataset.num) draft[el.dataset.num]=el.value.replace(/[^\d.]/g,""); else if(el.dataset.bool) draft[el.dataset.bool]=el.checked; else if(el.dataset.sel) draft[el.dataset.sel]=el.value||null; updApply(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeSheets(); });
+
+/* ================= ISHGA TUSHIRISH ================= */
+async function load(){
+  const good=o=>o&&o.price>0&&isFinite(o.lat)&&isFinite(o.lng)&&["apt","house","land"].includes(o.type);
+  // 1) bot serveri (api/listings)  2) serversiz rejim: yonidagi data.json (har kuni yangilanadi)  3) fayl ichidagi e'lonlar  4) namuna
+  for(const src of [CFG.api,"data.json"]){
+    try{ const r=await fetch(src,{cache:"no-cache"}); if(!r.ok) continue; const j=await r.json(); const items=(Array.isArray(j)? j : j.items||[]).filter(good);
+      if(!items.length) continue; if(j.rate) CFG.usdRate=j.rate; if(j.bot) CFG.bot=j.bot; ALL=items; isStatic=src==="data.json"; updated=j.updated||""; break; }catch(e){}
+  }
+  if(!ALL.length){ const sd=window.UYIM_SEED; if(sd&&sd.items&&sd.items.length){ ALL=sd.items; isSeed=true; } else { ALL=demoData(); isDemo=true; } }
+  enrich(); render();
+  // aniq bir e'lonni ochish: t.me/BOT?startapp=ID yoki ...?id=ID
+  let want=null; try{ want=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param)||new URLSearchParams(location.search).get("id"); }catch(e){}
+  if(want){ const o=ALL.find(x=>String(x.id)===String(want)); if(o){ state.type=o.type; render(); openDetail(o.id); } }
+}
+(function init(){
+  let th=store.get("theme",null); if(!th) th=(tg&&tg.colorScheme)|| (window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches? "dark":"light");
+  setTheme(th);
+  try{ if(tg){ tg.ready(); tg.expand(); tg.BackButton.onClick(()=>closeSheets()); } }catch(e){}
+  initMap(); load();
+})();
+</script>
+</body>
+</html>
