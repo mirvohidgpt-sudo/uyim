@@ -1,0 +1,30 @@
+# Har kuni Uybor.uz e'lonlarini yig'ib, data.json faylini yangilaydi. Ilova (index.html) shu faylni o'qiydi.
+# GitHub serverlarida ishlaydi: kompyuter ham, pullik server ham kerak emas.
+name: Kunlik yangilash
+on:
+  schedule:
+    - cron: "0 1 * * *"      # har kuni 01:00 UTC = 06:00 Toshkent (GitHub bir oz kechiktirishi mumkin)
+  workflow_dispatch:          # Actions sahifasidagi "Run workflow" tugmasi
+permissions:
+  contents: write
+jobs:
+  yangilash:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: E'lonlarni yig'ish
+        run: python collect.py uybor --pages 25
+      - name: data.json ni yangilash (e'lon kam bo'lsa eski fayl qoladi)
+        run: python collect.py export data.json --min 300
+      - name: Saqlash
+        run: |
+          git config user.name "uyim-bot"
+          git config user.email "uyim-bot@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || git commit -m "E'lonlar yangilandi"
+          git push
